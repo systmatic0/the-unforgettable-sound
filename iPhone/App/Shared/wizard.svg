@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- The wizard (used as a mask, so only the shape counts): a tall pointed hat, its tip
+       bent over, a wide brim, a face under it and a long pointed beard; the eyes cut out. -->
+  <path fill="#000" fill-rule="evenodd" d="
+    M66 3C58 3 50 8 45 17L33 36C20 37 8 39 8 43C8 47 18 49 27 49H28C28 55 29 59 31 62C33 72 41 85 50 97C59 85 67 72 69 62C71 59 72 55 72 49H73C82 49 92 47 92 43C92 39 80 37 67 36L58 19C60 14 63 11 69 10C72 9 72 4 66 3Z
+    M32 54C35 49 44 49 47 54C44 59 35 59 32 54Z
+    M53 54C56 49 65 49 68 54C65 59 56 59 53 54Z"/>
+</svg>

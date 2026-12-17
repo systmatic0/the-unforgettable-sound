@@ -1,0 +1,641 @@
+/* =========================================================
+   Spotify web: Winamp-style queue
+   Selectors avoid Spotify's hashed CSS-module classes
+   (e.g. .PbMBx95owTmQYYdfnp3j) and the versioned Encore
+   prefix (e-101040-, e-101111-, ...). They anchor on ids,
+   data-testid, data-encore-id, ARIA roles and structure.
+   ========================================================= */
+
+/* =========================================================
+   1. LAYOUT: queue full window, player bar at bottom
+   ========================================================= */
+
+/* Root grid = the div under [data-testid="root"] that holds #main-view */
+[data-testid="root"] > div:has(> #main-view) {
+  display: flex !important;
+  flex-direction: column !important;
+  grid-template: none !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* Hide everything except the right sidebar (queue) and the player bar */
+[data-testid="root"] > div:has(> #main-view)
+  > *:not(:has(#Desktop_PanelContainer_Id)):not(:has([data-testid="now-playing-bar"])) {
+  display: none !important;
+}
+
+/* Right sidebar */
+[data-testid="root"] > div:has(> #main-view) > div:has(#Desktop_PanelContainer_Id) {
+  order: 1 !important;
+  flex: 1 1 auto !important;
+  display: flex !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  grid-area: auto !important;
+}
+
+/* Player bar wrapper */
+[data-testid="root"] > div:has(> #main-view) > div:has([data-testid="now-playing-bar"]) {
+  order: 2 !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  grid-area: auto !important;
+  z-index: 10 !important;
+  margin: 0 !important;
+}
+
+/* Every wrapper between the sidebar and the panel, plus the panel itself.
+   !important also beats the inline width Spotify sets (e.g. 420px). */
+[data-testid="root"] > div:has(> #main-view) > div:has(#Desktop_PanelContainer_Id) div:has(#Desktop_PanelContainer_Id),
+#Desktop_PanelContainer_Id {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  flex: 1 1 100% !important;
+}
+
+/* Sidebar resize handle: the div directly before the panel's wrapper */
+[data-testid="root"] > div:has(> #main-view) > div:has(#Desktop_PanelContainer_Id)
+  div:has(+ div #Desktop_PanelContainer_Id) {
+  display: none !important;
+}
+
+/* Panel header ("Järjekord" + close button): the panel's first inner div,
+   which is not the scroll container */
+#Desktop_PanelContainer_Id > div > div:first-child:not([data-overlayscrollbars]) {
+  display: none !important;
+}
+
+/* =========================================================
+   2. WINAMP PLAYLIST
+   ========================================================= */
+#queue-panel {
+  --wa-row: 56px;            /* 40px art + 8px breathing room top and bottom */
+  --wa-art: 40px;
+  --wa-font: 14px;
+  --wa-title-col: 45%;
+  /* SF Pro on macOS: hinted for screen, crisp at small sizes */
+  --wa-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif;
+  font-family: var(--wa-font-family) !important;
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  text-rendering: optimizeLegibility !important;
+}
+
+/* Structure:
+   #queue-panel > div (section list) > div (section) > [header div, ul[role=treegrid]] */
+
+/* Section headers hidden, no gap between now playing and next up */
+#queue-panel > div > div > :not(ul) { display: none !important; }
+#queue-panel > div { gap: 0 !important; }
+#queue-panel > div > div { margin: 0 !important; padding: 0 !important; }
+div:has(> #queue-panel) { padding: 0 !important; }
+#queue-panel ul[role="treegrid"] { margin-inline: 0 !important; }
+
+/* Flex column chain from the panel down to the queue. Rows have a fixed
+   height (--wa-row, same as the app's other lists); when they overflow,
+   the panel's own scroller takes over. */
+#Desktop_PanelContainer_Id > div {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}
+#Desktop_PanelContainer_Id [data-overlayscrollbars="host"] {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+#Desktop_PanelContainer_Id [data-overlayscrollbars-viewport] { height: 100% !important; }
+#Desktop_PanelContainer_Id [data-overlayscrollbars-viewport] > div:has(#queue-panel),
+div:has(> #queue-panel),
+#queue-panel,
+#queue-panel > div {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 0 auto !important;
+  min-height: 100% !important;
+}
+/* Flatten sections, lists and row wrappers so every row is a direct
+   flex item of the same column. The DOM is unchanged, so the zebra
+   selectors still work. */
+#queue-panel > div > div,
+#queue-panel ul[role="treegrid"],
+#queue-panel ul[role="treegrid"] > div,
+#queue-panel ul[role="treegrid"] > div > div {
+  display: contents !important;
+}
+
+/* Row: replace Spotify's grid with one flex line */
+#queue-panel li[role="row"] {
+  flex: 0 0 var(--wa-row) !important;
+  height: var(--wa-row) !important;
+  min-height: var(--wa-row) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#queue-panel [data-encore-id="listRow"] {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 12px !important;
+  --box-padding: 0px !important;
+  --box-min-block-size: var(--wa-row) !important;
+  border-radius: 0 !important;
+}
+#queue-panel [data-encore-id="listRow"]:hover::after {
+  background-color: var(--wa-hover) !important;
+}
+#queue-panel [data-encore-id="listRow"]:active::after {
+  background-color: var(--wa-active) !important;
+}
+
+/* Album art (header-side and header-side-flex) */
+#queue-panel [class*="legacy-list-row__header-side"] {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  gap: 0 !important;
+}
+#queue-panel [data-encore-id="listRow"] div:has(> img[data-testid="entity-image"]),
+#queue-panel [data-encore-id="listRow"] img[data-testid="entity-image"] {
+  width: var(--wa-art) !important;
+  height: var(--wa-art) !important;
+  min-width: var(--wa-art) !important;
+  border-radius: 3px !important;
+}
+/* Play-on-hover overlay over the cover */
+#queue-panel [data-encore-id="listRow"] span:has([data-testid="play-button"]) {
+  display: none !important;
+}
+
+/* Title + artist as two columns on one line */
+#queue-panel [class*="legacy-list-row__header"]:not([class*="legacy-list-row__header-side"]) {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  gap: 8px !important;
+}
+#queue-panel [class*="legacy-list-row__column"] {
+  flex: 1 1 auto !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+  height: 100% !important;
+}
+
+#queue-panel [data-encore-id="listRowTitle"],
+#queue-panel [data-encore-id="listRowSubtitle"] {
+  margin: 0 !important;
+  min-width: 0 !important;
+  font-family: var(--wa-font-family) !important;
+  font-size: var(--wa-font) !important;
+  line-height: 1.25 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+#queue-panel [data-encore-id="listRowTitle"] *,
+#queue-panel [data-encore-id="listRowSubtitle"] * {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
+#queue-panel [data-encore-id="listRowTitle"] {
+  flex: 0 0 var(--wa-title-col) !important;
+  font-weight: 500 !important;
+}
+#queue-panel [data-encore-id="listRowTitle"] [class*="line-clamp"] {
+  display: block !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#queue-panel [data-encore-id="listRowSubtitle"] {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  align-items: center !important;
+}
+#queue-panel [data-encore-id="listRowSubtitle"] > span {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  color: inherit !important;
+}
+#queue-panel [data-encore-id="listRowSubtitle"] a { color: inherit !important; }
+
+/* Explicit "E" badge before artist names */
+#queue-panel [data-encore-id="listRowSubtitle"] span:has(> span > [data-encore-id="tagIcon"]) {
+  display: none !important;
+}
+
+/* Now playing (language-independent): the first queue section is always
+   "now playing"; Spotify may also tag the title with the accent class */
+#queue-panel > div > div:first-child [data-encore-id="listRowTitle"],
+#queue-panel [data-encore-id="listRowTitle"].encore-internal-color-text-bright-accent {
+  font-weight: 700 !important;
+}
+
+/* Zebra, continuous across the separate lists.
+   Each li sits in its own wrapper div. Now playing is always 1 row,
+   so the next list starts on an even row. If a manual "next in queue"
+   list sits between them, the last list's start depends on its row count. */
+#queue-panel > div > div:first-child
+  ul[role="treegrid"] > div:nth-child(even) li[role="row"],
+#queue-panel > div > div:first-child + div
+  ul[role="treegrid"] > div:nth-child(odd) li[role="row"],
+#queue-panel > div > div:first-child + div:has(ul[role="treegrid"] > div:last-child:nth-child(even)) + div
+  ul[role="treegrid"] > div:nth-child(odd) li[role="row"],
+#queue-panel > div > div:first-child + div:has(ul[role="treegrid"] > div:last-child:nth-child(odd)) + div
+  ul[role="treegrid"] > div:nth-child(even) li[role="row"] {
+  background-color: var(--wa-zebra) !important;
+}
+#queue-panel li[role="row"]:hover [data-encore-id="listRow"] {
+  background-color: var(--wa-hover) !important;
+}
+
+/* 3-dots menu button hidden (right-click menu on songs is disabled in no-song-menu.js) */
+#queue-panel [class*="legacy-list-row__slot"] {
+  display: none !important;
+}
+
+/* =========================================================
+   3. NOW PLAYING BAR (minimal)
+   ========================================================= */
+[data-testid="now-playing-bar"] {
+  --wa-bar: 88px;
+  height: 48px !important;
+}
+[data-testid="now-playing-bar"] > [data-npb-layer] {
+  height: var(--wa-bar) !important;
+  justify-content: flex-start !important;
+  padding-inline: 10px 16px !important;
+}
+
+/* Left (cover/title) and right (volume etc.) columns removed */
+[data-testid="now-playing-bar"] > [data-npb-layer] > div:has([data-testid="now-playing-widget"]),
+[data-testid="now-playing-bar"] [data-npb-secondary]:not(:has([data-testid="player-controls"])) {
+  display: none !important;
+}
+
+/* Play button at the left edge, progress bar fills the rest */
+[data-testid="now-playing-bar"] [data-npb-secondary]:has([data-testid="player-controls"]) {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  max-width: none !important;
+}
+[data-testid="player-controls"] {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+[data-testid="general-controls"] {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  margin: 0 !important;
+  gap: 0 !important;
+}
+/* shuffle + previous, next + repeat (the two groups around play/pause) */
+[data-testid="general-controls"] > div { display: none !important; }
+[data-testid="player-controls"] > div:has([data-testid="playback-progressbar"]) {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+/* =========================================================
+   4. COLOURS: Winamp Photoshop Edition greys + blue, light and dark, follows the OS setting
+   ========================================================= */
+/* Light */
+[data-testid="root"] > div:has(> #main-view) {
+  --wa-bg: #ececec;          /* list background (Winamp, Photoshop Edition greys) */
+  --wa-bar-bg: #dedede;      /* player bar / chrome */
+  --wa-zebra: rgba(0, 0, 0, 0.035);
+  --wa-hover: rgba(0, 0, 0, 0.07);
+  --wa-active: rgba(0, 0, 0, 0.12);
+  --wa-text: #1c1c1c;
+  --wa-text-dim: #5c5c5c;
+  --wa-accent: #2c5fa6;      /* blue: now playing text, focus */
+  --wa-select: #3e6fb3;      /* the blue playlist highlight bar */
+  --wa-on-select: #ffffff;
+  --wa-now: #c8d5e8;         /* the playing song's row: a soft blue */
+  --wa-on-now: #14233a;
+  --wa-fill: #2e2e2e;        /* progress fill */
+  --wa-track: rgba(0, 0, 0, 0.16);
+  --wa-eq-bar: #2e2e2e;      /* analyzer bars */
+  --wa-eq-peak: #8a8a8a;
+}
+
+/* Dark */
+@media (prefers-color-scheme: dark) {
+  [data-testid="root"] > div:has(> #main-view) {
+    --wa-bg: #2a2a2a;
+    --wa-bar-bg: #333333;
+    --wa-zebra: rgba(255, 255, 255, 0.035);
+    --wa-hover: rgba(255, 255, 255, 0.07);
+    --wa-active: rgba(255, 255, 255, 0.12);
+    --wa-text: #ebebeb;
+    --wa-text-dim: #a6a6a6;
+    --wa-accent: #6b9be0;
+    --wa-select: #3e6fb3;
+    --wa-on-select: #f2f6ff;
+    --wa-now: #36495f;
+    --wa-on-now: #e9eef6;
+    --wa-fill: #e8e8e8;
+    --wa-track: rgba(255, 255, 255, 0.16);
+    --wa-eq-bar: #e8e8e8;
+    --wa-eq-peak: #9a9a9a;
+  }
+}
+
+[data-testid="root"] > div:has(> #main-view),
+[data-testid="root"] > div:has(> #main-view) > div:has(#Desktop_PanelContainer_Id),
+[data-testid="root"] > div:has(> #main-view) > div:has(#Desktop_PanelContainer_Id) div:has(#Desktop_PanelContainer_Id),
+#Desktop_PanelContainer_Id,
+#Desktop_PanelContainer_Id::before,
+#queue-panel {
+  background: var(--wa-bg) !important;
+  background-color: var(--wa-bg) !important;
+}
+
+/* Queue text */
+#queue-panel [data-encore-id="listRowTitle"],
+#queue-panel [data-encore-id="listRowTitle"] a {
+  color: var(--wa-text) !important;
+}
+#queue-panel [data-encore-id="listRowSubtitle"],
+#queue-panel [data-encore-id="listRowSubtitle"] a {
+  color: var(--wa-text-dim) !important;
+}
+#queue-panel > div > div:first-child [data-encore-id="listRowTitle"],
+#queue-panel > div > div:first-child [data-encore-id="listRowTitle"] *,
+#queue-panel > div > div:first-child [data-encore-id="listRowSubtitle"],
+#queue-panel > div > div:first-child [data-encore-id="listRowSubtitle"] * {
+  color: var(--wa-on-now) !important;
+}
+/* Now playing: the soft blue bar */
+#queue-panel > div > div:first-child li[role="row"],
+#queue-panel > div > div:first-child li[role="row"]:hover [data-encore-id="listRow"] {
+  background-color: var(--wa-now) !important;
+}
+#queue-panel > div > div:first-child [class*="legacy-list-row__header"]::after { color: var(--wa-on-now) !important; }
+#queue-panel [class*="legacy-list-row__slot"] button { color: var(--wa-text-dim) !important; }
+
+/* Player bar */
+[data-testid="root"] > div:has(> #main-view) > div:has([data-testid="now-playing-bar"]),
+[data-testid="now-playing-bar"] {
+  background: var(--wa-bar-bg) !important;
+  background-color: var(--wa-bar-bg) !important;
+}
+[data-testid="playback-position"],
+[data-testid="playback-duration"] {
+  color: var(--wa-text-dim) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+[data-testid="control-button-playpause"] [class*="button-primary__inner"] {
+  background-color: var(--wa-text) !important;
+  color: var(--wa-bar-bg) !important;
+}
+[data-testid="control-button-playpause"]:hover [class*="button-primary__inner"] {
+  background-color: var(--wa-accent) !important;
+}
+[data-testid="playback-progressbar"] [data-testid="progress-bar"] {
+  --bg-color: var(--wa-track) !important;
+  --mg-color: var(--wa-text-dim) !important;
+  --fg-color: var(--wa-fill) !important;
+  --is-active-fg-color: var(--wa-fill) !important;
+}
+
+/* =========================================================
+   5. PLAY/PAUSE: animated pixel face while playing
+   "Playing" = the button currently shows the pause icon. Matched by the
+   icon's path (language-independent), the Estonian/English label, or
+   html[data-wa-playing], which Spotify Mini sets while audio is playing.
+   ========================================================= */
+[data-testid="control-button-playpause"]:is(:has(path[d^="M2.7 1"]), [aria-label="Peata"], [aria-label="Pause"], html[data-wa-playing] *)
+  [class*="button__icon-wrapper"] {
+  position: relative !important;
+}
+[data-testid="control-button-playpause"]:is(:has(path[d^="M2.7 1"]), [aria-label="Peata"], [aria-label="Pause"], html[data-wa-playing] *)
+  [class*="button__icon-wrapper"] svg {
+  visibility: hidden !important;
+}
+[data-testid="control-button-playpause"]:is(:has(path[d^="M2.7 1"]), [aria-label="Peata"], [aria-label="Pause"], html[data-wa-playing] *)
+  [class*="button__icon-wrapper"]::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: -2px !important;          /* face slightly larger than the 16px glyph */
+  background-color: currentColor !important;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='m77.773 83.352h11.109v-11.117h11.109v-44.461h-11.109v-11.117h-11.109v-11.117h-55.547v11.117h-11.109v11.117h-11.117v44.461h11.109v11.117h11.109v11.117h55.559v-11.117zm-22.215-55.578h11.109v22.234h-11.109zm-22.227 0h11.109v22.234h-11.109zm33.336 55.578h-33.332v-11.117h-11.109v-11.117h11.109v11.117h33.332v-11.117h11.109v11.117h-11.109z'/></svg>") center / contain no-repeat !important;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='m77.773 83.352h11.109v-11.117h11.109v-44.461h-11.109v-11.117h-11.109v-11.117h-55.547v11.117h-11.109v11.117h-11.117v44.461h11.109v11.117h11.109v11.117h55.559v-11.117zm-22.215-55.578h11.109v22.234h-11.109zm-22.227 0h11.109v22.234h-11.109zm33.336 55.578h-33.332v-11.117h-11.109v-11.117h11.109v11.117h33.332v-11.117h11.109v11.117h-11.109z'/></svg>") center / contain no-repeat !important;
+  transform-origin: center center;
+  animation: waFace 8s ease-in-out infinite;
+}
+
+/* dotSpin from the source CSS, minus its translateY(-50%) positioning offset */
+@keyframes waFace {
+  0%, 30%   { transform: rotate(0deg) scale(1); animation-timing-function: linear; }
+  /* spin */
+  42%, 45%  { transform: rotate(360deg) scale(1); }
+  /* jello horizontal */
+  49%       { transform: rotate(360deg) scaleX(1.25) scaleY(0.75); }
+  52%       { transform: rotate(360deg) scaleX(0.75) scaleY(1.25); }
+  55%       { transform: rotate(360deg) scaleX(1.15) scaleY(0.85); }
+  57%       { transform: rotate(360deg) scaleX(0.95) scaleY(1.05); }
+  59%, 62%  { transform: rotate(360deg) scale(1); }
+  /* jello vertical */
+  66%       { transform: rotate(360deg) scaleX(0.75) scaleY(1.25); }
+  68%       { transform: rotate(360deg) scaleX(1.25) scaleY(0.75); }
+  70%       { transform: rotate(360deg) scaleX(0.85) scaleY(1.15); }
+  71.5%     { transform: rotate(360deg) scaleX(1.05) scaleY(0.95); }
+  73%, 76%  { transform: rotate(360deg) scale(1); }
+  /* heartbeat */
+  82%       { transform: rotate(360deg) scale(0.75); }
+  86%       { transform: rotate(360deg) scale(1.15); }
+  90%       { transform: rotate(360deg) scale(0.7); }
+  94%       { transform: rotate(360deg) scale(1.1); }
+  98%, 100% { transform: rotate(360deg) scale(1); }
+}
+
+/* =========================================================
+   6. QUEUE: song length as the third column (title, artist, time)
+   queue-duration.js reads each song's length from Spotify's data and
+   puts it on the row's text block as data-wa-dur; shown here.
+   ========================================================= */
+#queue-panel [class*="legacy-list-row__header"]:not([class*="legacy-list-row__header-side"]) {
+  position: relative !important;
+  padding-right: 56px !important;   /* room for the time */
+}
+#queue-panel [class*="legacy-list-row__header"][data-wa-dur]:not([class*="legacy-list-row__header-side"])::after {
+  content: attr(data-wa-dur);
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  text-align: right;
+  font: var(--wa-font)/1.25 var(--wa-font-family);
+  font-variant-numeric: tabular-nums;
+  color: var(--wa-text-dim);
+  pointer-events: none;
+}
+
+/* =========================================================
+   7. HIDE "Playing on another device" (Spotify Connect) bar
+   It sits next to / inside the now-playing bar. Hide anything
+   in the player wrapper that isn't the player itself.
+   ========================================================= */
+[data-testid="root"] > div:has(> #main-view) > div:has([data-testid="now-playing-bar"])
+  *:has(> [data-testid="now-playing-bar"]) > :not([data-testid="now-playing-bar"]),
+[data-testid="now-playing-bar"] > :not([data-npb-layer]),
+[data-testid="connect-bar"],
+[data-testid="device-picker-bar"],
+.connect-bar {
+  display: none !important;
+}
+
+/* =========================================================
+   8. LYRICS MODE (L presses Spotify's lyrics button, see lyrics.js)
+   When lyrics are open Spotify adds its own panel as the grid child
+   right before #lyrics-cinema. While it exists, show it in place of
+   the queue. Purely state-driven: closing lyrics brings the queue back.
+   ========================================================= */
+/* the lyrics panel */
+[data-testid="root"] > div:has(> #main-view) > div:not(:has(#Desktop_PanelContainer_Id)):has(+ #lyrics-cinema) {
+  display: flex !important;
+  flex-direction: column !important;
+  order: 1 !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  grid-area: auto !important;
+  background: var(--wa-bg) !important;
+}
+/* its header (playlist name, artwork/canvas buttons) */
+[data-testid="root"] > div:has(> #main-view) > div:not(:has(#Desktop_PanelContainer_Id)):has(+ #lyrics-cinema)
+  > div:first-child:not([data-overlayscrollbars]) {
+  display: none !important;
+}
+[data-testid="root"] > div:has(> #main-view) > div:not(:has(#Desktop_PanelContainer_Id)):has(+ #lyrics-cinema)
+  > [data-overlayscrollbars="host"] {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-height: 0 !important;
+}
+/* While lyrics are open, the queue shrinks to just its now-playing row on
+   top (it keeps updating itself), lyrics below. The queue's wrapper is then
+   two steps before #lyrics-cinema instead of one (no nested :has(), which
+   CSS forbids). */
+[data-testid="root"] > div:has(> #main-view)
+  > div:has(#Desktop_PanelContainer_Id):has(+ div + #lyrics-cinema) {
+  order: 0 !important;
+  flex: 0 0 56px !important;          /* = --wa-row */
+  height: 56px !important;
+  min-height: 0 !important;
+}
+[data-testid="root"] > div:has(> #main-view)
+  > div:has(#Desktop_PanelContainer_Id):has(+ div + #lyrics-cinema) #queue-panel > div > div:not(:first-child) {
+  display: none !important;
+}
+[data-testid="root"] > div:has(> #main-view)
+  > div:has(#Desktop_PanelContainer_Id):has(+ div + #lyrics-cinema) #Desktop_PanelContainer_Id *:has(#queue-panel),
+[data-testid="root"] > div:has(> #main-view)
+  > div:has(#Desktop_PanelContainer_Id):has(+ div + #lyrics-cinema) #queue-panel {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+[data-testid="root"] > div:has(> #main-view)
+  > div:has(#Desktop_PanelContainer_Id):has(+ div + #lyrics-cinema) [data-overlayscrollbars-viewport] {
+  overflow: hidden !important;
+}
+
+/* Lyrics text: small and plain, like the queue rows, not karaoke */
+[data-testid="lyrics-line"],
+[data-testid="lyrics-line"] > div {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif !important;
+  font-size: 15px !important;
+  line-height: 1.45 !important;
+  font-weight: 500 !important;
+  letter-spacing: normal !important;
+  transform: none !important;
+  filter: none !important;
+  margin: 0 !important;
+}
+[data-testid="lyrics-line"] {
+  padding: 3px 0 !important;
+}
+/* Spotify centres lyrics in a grid column with wide gutters: one full column */
+[data-testid="root"] [style*="--lyrics-color"] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  padding-inline: 0 !important;
+}
+[data-testid="root"] [style*="--lyrics-color"] > div,
+[data-testid="root"] [style*="--lyrics-color"] div:has([data-testid="lyrics-line"]) {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  justify-self: stretch !important;
+  align-self: stretch !important;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+  left: auto !important;
+}
+[data-testid="root"] [style*="--lyrics-color"] div:has(> [data-testid="lyrics-line"]) {
+  padding-inline: 12px !important;
+  gap: 0 !important;
+}
+
+/* skin colours (beat Spotify's inline album colours) */
+[data-testid="root"] [style*="--cinema-mode-bg-color"] {
+  --cinema-mode-bg-color-from: var(--wa-bg) !important;
+  --cinema-mode-bg-color-to: var(--wa-bg) !important;
+  background: var(--wa-bg) !important;
+}
+[data-testid="root"] [style*="--lyrics-color"] {
+  --lyrics-color-background: var(--wa-bg) !important;
+  --lyrics-color-active: var(--wa-accent) !important;
+  --lyrics-color-inactive: var(--wa-text-dim) !important;
+  --lyrics-color-passed: var(--wa-text-dim) !important;
+  background: var(--wa-bg) !important;
+}
+
+/* =========================================================
+   9. MINI PLAYER (Spotify Mini "Always on Top" sets html[data-wa-mini])
+   Only the now-playing row and the progress bar.
+   ========================================================= */
+html[data-wa-mini] #queue-panel > div > div:not(:first-child) {
+  display: none !important;
+}
+html[data-wa-mini] #Desktop_PanelContainer_Id [data-overlayscrollbars-viewport] {
+  overflow: hidden !important;
+}
+/* No insets in the mini window: row on top, bar below, edge to edge */
+html[data-wa-mini] #Desktop_PanelContainer_Id *:has(#queue-panel),
+html[data-wa-mini] #queue-panel {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+html[data-wa-mini] [data-testid="root"] > div:has(> #main-view) > div:has([data-testid="now-playing-bar"]) {
+  padding: 0 !important;
+}
+html[data-wa-mini] [data-testid="now-playing-bar"] {
+  margin: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+html[data-wa-mini] [data-testid="now-playing-bar"] * {
+  min-width: 0 !important;
+}

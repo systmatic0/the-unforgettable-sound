@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- The Mac app's visualizer (Shared/visualizer.js, a copy of web/visualizer.js) on the iPhone.
+     This page gives it what the Mac's page (app.js) would: the song playing, its beats, the
+     app's colour and icon. The app (Visualizer.swift on the iPhone) sends the sound heard,
+     60 times a second, to UTS.vizFrame, and the song to UTS.song. A tap: the next motion. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body { font: 15px -apple-system, sans-serif; color: #fff; }
+  #vis { position: fixed; inset: 0; background: #000; color: #fff; overflow: hidden; }
+  #vis[hidden] { display: none; }
+  #vis canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #vis .vis-note { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 15px; opacity: .8; pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
+  #vis .vis-name { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 90px); text-align: center; font-size: 15px; font-weight: 600; pointer-events: none;
+    opacity: 0; transition: opacity .45s; text-shadow: 0 1px 10px rgba(0, 0, 0, .9); }
+  #vis .vis-name.on { opacity: .9; transition-duration: .12s; }
+  #menus, #modal { display: none; }
+</style>
+</head>
+<body>
+<div id="menus"></div><div id="modal" hidden></div>
+<script>window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message) + ' ' + e.filename + ':' + e.lineno));</script>
+<script>
+'use strict';
+// What visualizer.js expects from the Mac page (app.js and look.js).
+const LOOK_COLOURS = [['#ff383c', 'Red'], ['#ff8d28', 'Orange'], ['#ffcc00', 'Yellow'], ['#34c759', 'Green'], ['#00c8b3', 'Mint'],
+  ['#0088ff', 'Blue'], ['#8b5cf6', 'Purple'], ['#ff2d55', 'Pink'], ['#9a9aa0', 'Graphite']];
+const LOOK_ICONS = [['alien', 'Alien', 'alien.svg'], ['wizard', 'Wizard', 'wizard.svg'], ['hero', 'Hero', 'hero.svg']];
+const pref = (k, d) => { try { return localStorage.getItem('uts.' + k) ?? d; } catch { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem('uts.' + k, v); } catch { /* not available */ } };
+const lookIcon = () => { const n = pref('visIcon', 'alien'); return LOOK_ICONS.some(([k]) => k === n) ? n : 'alien'; };
+const $ = (s, el = document) => el.querySelector(s);
+const S = { src: 'local', state: { id: null, playing: false, pos: 0, recv: 0 }, tracks: new Map() };
+const curPos = () => S.state.pos + (S.state.playing ? (performance.now() - S.state.recv) / 1000 : 0);
+const ask = (cmd, body) => window.webkit.messageHandlers.uts.postMessage({ cmd, ...body });
+function post(cmd, body = {}) {
+  if (cmd === 'beats') return ask(cmd, body);         // the song's beats (Beats.swift), for the head
+  return Promise.resolve(null);
+}
+function setLook(l) { if (l.icon) { setPref('visIcon', l.icon); window.UTS.visIcon?.(); } }
+function showMenu() {}
+function closeMenu() {}
+window.UTS = { viz() {} };
+document.documentElement.style.setProperty('--sys-tint', '#6b9be0');
+</script>
+<script src="visualizer.js"></script>
+<script>
+'use strict';
+// From the app: the song playing (id, album id) and where it is.
+window.UTS.song = (s) => {
+  if (s.id) S.tracks.set(s.id, { id: s.id, aid: s.aid });
+  S.state = { id: s.id, playing: !!s.playing, pos: s.pos || 0, recv: performance.now() };
+};
+window.UTS.tint = (hex) => document.documentElement.style.setProperty('--sys-tint', hex);
+window.UTS.visualizer();          // open
+</script>
+</body>
+</html>

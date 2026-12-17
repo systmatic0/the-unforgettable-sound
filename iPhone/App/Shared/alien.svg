@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Play button icon while playing (app.css): an upright alien head, used as a
+       CSS mask, so only the shape counts. Wide round cranium, a soft rounded
+       chin, and two big almond eyes cut out (even-odd). -->
+  <path fill="#000" fill-rule="evenodd" d="
+    M50 8C74 8 88 23 88 42C88 61 72 81 57 90C53 92.4 47 92.4 43 90C28 81 12 61 12 42C12 23 26 8 50 8Z
+    M22 44C31 40 45 46 46 60C36 62 23 56 22 44Z
+    M78 44C69 40 55 46 54 60C64 62 77 56 78 44Z"/>
+</svg>

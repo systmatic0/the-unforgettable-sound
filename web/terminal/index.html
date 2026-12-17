@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- The terminal panel (the key left of 1: ˇ, or ` on US keyboards). xterm.js draws it;
+     Terminal.swift runs the shell in a pseudo-terminal and passes bytes both ways. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #term { position: absolute; inset: 8px 4px 6px 10px; }
+  .xterm-viewport { background: transparent !important; }
+  .xterm-viewport::-webkit-scrollbar { width: 8px; }
+  .xterm-viewport::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="term"></div>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script src="addon-web-links.js"></script>
+<script>
+const post = m => window.webkit.messageHandlers.term.postMessage(m);
+const term = new Terminal({
+  allowTransparency: true,
+  fontFamily: '"SF Mono", Menlo, monospace',
+  fontSize: 13,
+  lineHeight: 1.15,
+  cursorBlink: true,
+  scrollback: 10000,
+  macOptionIsMeta: false,          // ⌥ types characters (@ is ⌥2 on the Estonian layout)
+  macOptionClickForcesSelection: true,
+  theme: { background: 'rgba(0,0,0,0)', foreground: '#e6e6e6', cursor: '#e6e6e6',
+           selectionBackground: 'rgba(255,255,255,.25)' },
+});
+const fit = new FitAddon.FitAddon();
+term.loadAddon(fit);
+term.loadAddon(new WebLinksAddon.WebLinksAddon((e, url) => post({ t: 'open', url })));
+term.open(document.getElementById('term'));
+
+let exited = false;
+term.onData(d => {
+  if (exited) { if (d === '\r') { exited = false; term.reset(); post({ t: 'restart' }); } return; }
+  post({ t: 'in', d });
+});
+term.onBinary(d => post({ t: 'in', d, bin: true }));
+term.onResize(({ cols, rows }) => post({ t: 'size', cols, rows }));
+new ResizeObserver(() => { try { fit.fit(); } catch (_) {} }).observe(document.getElementById('term'));
+
+// Called from Swift.
+window.T = {
+  write(b64) {
+    const s = atob(b64), a = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    term.write(a);
+  },
+  exited(code) {
+    exited = true;
+    term.write(`\r\n\x1b[2m[process exited${code ? ' with code ' + code : ''}. Press Return to start a new shell]\x1b[0m\r\n`);
+  },
+  accent(hex) { term.options.theme = { ...term.options.theme, cursor: hex, cursorAccent: '#000' }; },
+  focus() { term.focus(); },
+  blur() { term.blur(); },
+  screen() {           // the visible text (for testing)
+    const b = term.buffer.active, out = [];
+    for (let i = b.viewportY; i < b.viewportY + term.rows; i++) out.push(b.getLine(i)?.translateToString(true) ?? '');
+    return out.join('\n').trimEnd();
+  },
+};
+fit.fit();
+post({ t: 'ready', cols: term.cols, rows: term.rows });
+</script>
+</body>
+</html>

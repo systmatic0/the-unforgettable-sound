@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Unforgettable Sound</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <!-- the left sidebar (app.css lays it out): the tabs -->
+  <header id="top">
+    <nav id="nav">
+      <div class="nav-h">Library</div>
+      <a data-view="songs"><i class="ic ic-songs"></i>Songs</a>
+      <a data-view="albums"><i class="ic ic-albums"></i>Albums</a>
+      <a data-view="artists"><i class="ic ic-artists"></i>Artists</a>
+      <a data-view="playlists"><i class="ic ic-playlists"></i>Playlists</a>
+      <a data-view="devices"><i class="ic ic-devices"></i>Devices</a>
+      <div class="nav-h">Data</div>
+      <a data-view="lastfm"><i class="ic ic-radio"></i>Last.fm</a>
+    </nav>
+  </header>
+  <!-- Songs tab totals: under the tabs, above the table; stays put while the list scrolls -->
+  <div id="top-info"></div>
+  <main id="view"></main>
+  <!-- Song details (F): the playing song, everything known about it, and a large play bar -->
+  <section id="detail">
+    <video id="d-canvas" muted loop playsinline></video>
+    <div id="d-main"></div>
+    <div id="d-bar">
+      <div class="d-ctl-row">
+        <div></div>
+        <div class="d-ctl">
+          <button id="d-prev" title="Previous"><span class="icon"></span></button>
+          <button id="d-play" title="Play/Pause (Space)"><span class="icon"></span></button>
+          <button id="d-next" title="Next"><span class="icon"></span></button>
+        </div>
+        <button id="d-like" title="Add to Liked Songs" hidden><span class="icon"></span></button>
+      </div>
+      <div class="d-prog-row">
+        <span id="d-pos" class="time">0:00</span>
+        <div id="d-progress"><div class="fill"></div><div class="knob"></div></div>
+        <span id="d-dur" class="time">0:00</span>
+      </div>
+    </div>
+  </section>
+  <section id="np" class="idle">
+    <div id="np-ctl">
+      <button id="np-prev" class="np-skip" title="Previous"><span class="icon"></span></button>
+      <button id="play" title="Play/Pause (Space)"><span class="icon"></span></button>
+      <button id="np-next" class="np-skip" title="Next"><span class="icon"></span></button>
+    </div>
+    <!-- the playing song, like Apple Music's player: its cover, then the title,
+         "artist – album" and the progress bar right under them -->
+    <div id="np-lcd">
+      <span id="np-art"></span>
+      <div id="np-info">
+        <div id="np-text"><span id="np-title"></span><span id="np-sub"></span></div>
+        <div id="bar">
+          <span id="t-pos" class="time">0:00</span>
+          <div id="progress"><div id="p-fill"></div><div id="p-knob"></div></div>
+          <span id="t-dur" class="time">0:00</span>
+        </div>
+      </div>
+    </div>
+    <button id="like" title="Add to Liked Songs"><span class="icon"></span></button>
+    <input id="search" type="search" placeholder="Search" spellcheck="false" autocomplete="off">
+  </section>
+</div>
+<div id="menus"></div>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
+<script src="look.js"></script>
+<script src="app.js"></script>
+<script src="visualizer.js"></script>
+</body>
+</html>

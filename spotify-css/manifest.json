@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Spotify Custom CSS",
+  "version": "1.4",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://open.spotify.com/*"
+      ],
+      "css": [
+        "custom.css"
+      ],
+      "run_at": "document_start",
+      "js": [
+        "fullscreen.js",
+        "theme-color.js",
+        "album-color.js",
+        "lyrics.js",
+        "no-song-menu.js",
+        "queue-duration.js"
+      ]
+    }
+  ]
+}

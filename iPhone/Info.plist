@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Keeps playing with the screen locked or another app open. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<!-- The Documents folder shows in Finder (iPhone ▸ Files) and the Files app: the Mac copies the library there. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<!-- The remote control: finds the Mac app on the same Wi-Fi (RemoteServer.swift on the Mac). -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Finds The Unforgettable Sound on your Mac, on the same Wi-Fi, to play and pause the music there.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_uts-remote._tcp</string>
+	</array>
+	<!-- Opening: black, the white alien in the middle, still. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchAlien</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
+	</dict>
+</dict>
+</plist>

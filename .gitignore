@@ -1,0 +1,10 @@
+# Build output
+.build/
+dist/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+
+# Kept private (see README): the Last.fm shared secret, your Apple team for the iPhone app
+lastfm-api-secret.txt
+iPhone/local.env

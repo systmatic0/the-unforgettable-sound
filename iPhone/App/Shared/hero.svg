@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- The action hero (used as a mask, so only the shape counts): a spiky flat-top, ears,
+       a square jaw on a thick neck going into his shoulders, and wide dark shades cut out
+       as his eyes. -->
+  <path fill="#000" fill-rule="evenodd" d="
+    M26 14L32 16L38 12L44 16L50 12L56 16L62 12L68 16L74 14C76 16 77 19 77 23L77 31C80 31 84 34 84 40C84 46 80 50 77 50L76 58C75 66 72 72 67 76V82C76 84 88 88 94 96V100H6V96C12 88 24 84 33 82V76C28 72 25 66 24 58L23 50C20 50 16 46 16 40C16 34 20 31 23 31L23 23C23 19 24 16 26 14Z
+    M27 36H48C48 44 45 48 38 48C31 48 27 44 27 36Z
+    M52 36H73C73 44 69 48 62 48C55 48 52 44 52 36Z"/>
+</svg>
