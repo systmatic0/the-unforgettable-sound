@@ -42,13 +42,21 @@ final class LibraryStore {
     /// Without one: Apple Music's count (if imported) plus every listen here, as before.
     /// `since`: songs looked up on Last.fm later (added after the import; Scrobbler.fillNewCounts)
     /// or found there with no plays: their own start time instead of `at`.
-    struct CountStart: Codable { var from: String; var user: String?; var at: Date; var counts: [String: Int]; var since: [String: Date]? = nil }
+    /// `show`: "local" shows only this app's listens (plus Apple Music's imported counts)
+    /// instead, keeping the start for when you switch back (Settings); nil: the start.
+    struct CountStart: Codable { var from: String; var user: String?; var at: Date; var counts: [String: Int]; var since: [String: Date]? = nil; var show: String? = nil }
     private(set) var countStart: CountStart?
     var countStartURL: URL { lib.appendingPathComponent("play-counts.json") }
     func setCountStart(_ s: CountStart) {
         countStart = s
         if let d = try? Self.encoder.encode(s) { write(d, to: countStartURL) }
         seen = currentStamps()
+    }
+    /// Which play counts to show: the start (nil) or only this app's listens ("local").
+    func setCountShow(_ show: String?) {
+        guard var s = countStart else { return }
+        s.show = show
+        setCountStart(s)
     }
 
     var tracksURL: URL { lib.appendingPathComponent("tracks.json") }
@@ -151,7 +159,7 @@ final class LibraryStore {
     func listens(_ id: String, after d: Date) -> Int { eventTimes[id]?.reduce(0) { $0 + ($1 > d ? 1 : 0) } ?? 0 }
 
     func playCount(_ id: String) -> Int {
-        if let s = countStart { return (s.counts[id] ?? 0) + listens(id, after: s.since?[id] ?? s.at) }
+        if let s = countStart, s.show != "local" { return (s.counts[id] ?? 0) + listens(id, after: s.since?[id] ?? s.at) }
         return (tracks[id]?.importedPlays ?? 0) + (eventCounts[id] ?? 0)
     }
     func lastPlayed(_ id: String) -> Date? {

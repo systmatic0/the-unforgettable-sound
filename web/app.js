@@ -1036,8 +1036,16 @@ function countsHTML(first = false) {
     <button class="btn" data-act="countsAM"${L.importing ? ' disabled' : ''}>Import from Apple Music</button>
     <button class="btn" data-act="countsZero"${L.importing ? ' disabled' : ''}>Start from Zero</button></div>`;
   const note = L.importNote ? `<p>${esc(L.importNote)}</p>` : '';
+  // Once started from Last.fm: show those counts, or only the listens played in this app.
+  const local = L.countShow === 'local';
+  const show = L.countFrom === 'lastfm' ? `<h2>Play Counts Shown</h2>
+    <div class="actions" style="margin-top:0">
+    <button class="btn${local ? '' : ' primary'}" data-act="countsShow" data-show="">Last.fm</button>
+    <button class="btn${local ? ' primary' : ''}" data-act="countsShow" data-show="local">Only Played Here</button></div>
+    <p>${local ? 'Showing only the listens played in this app, on any Mac or iPhone, plus Apple Music’s play counts for songs you imported them for.'
+      : `Showing ${esc(L.countUser)}’s Last.fm play counts plus every listen since.`} Switching back and forth keeps both.</p>` : '';
   if (first) return `<div class="lf-start"><p class="lf-text"><b>Where should your play counts start?</b> Import them from your Last.fm account or your Apple Music library, or start from zero. ${how}</p>${btns}${note}</div>`;
-  return `<p>${now}${can ? '' : ' Log in on the <a class="lf-link" data-act="goLastfm">Last.fm page</a> to import your Last.fm play counts.'}</p><p>${how}</p>${btns}${note}`;
+  return `<p>${now}${can ? '' : ' Log in on the <a class="lf-link" data-act="goLastfm">Last.fm page</a> to import your Last.fm play counts.'}</p><p>${how}</p>${btns}${note}${show}`;
 }
 async function countsChoose(from) {
   const L = S.lastfm || {};
@@ -1311,6 +1319,7 @@ async function lastfmAction(act, el) {
     case 'countsImport': countsChoose('lastfm'); break;
     case 'countsZero': countsChoose('zero'); break;
     case 'countsAM': post('countsAppleMusic'); break;      // the app asks first (how many songs and plays)
+    case 'countsShow': S.lastfm = { ...S.lastfm, countShow: el.dataset.show }; render(); post('countsShow', { show: el.dataset.show }); break;
     case 'lfRetry': lfTopFor = ''; lfPaint(); break;
     case 'lfFold': {
       const k = el.dataset.k;

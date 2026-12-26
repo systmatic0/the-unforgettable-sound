@@ -224,6 +224,9 @@ final class LocalController: NSObject, WKScriptMessageHandlerWithReply, WKURLSch
         case "lastfmScrobbling": app.scrobbler.scrobbling = b["on"] as? Bool ?? true
         case "countsImport": Task { @MainActor in await app.scrobbler.importCounts() }     // play counts start from Last.fm's
         case "countsZero": app.scrobbler.startCountsFromZero()
+        case "countsShow":                                          // Settings: Last.fm's counts or only this app's
+            app.store.setCountShow(b["show"] as? String == "local" ? "local" : nil)
+            lastfmChanged(); libraryChanged()
         case "countsAppleMusic": app.importAppleMusic(playlists: false, startCounts: true)
         case "lastfmPhotos":
             let url = b["url"] as? String ?? ""

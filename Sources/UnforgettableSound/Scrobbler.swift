@@ -109,7 +109,7 @@ final class Scrobbler {
         ["connected": connected, "viewing": !connected && username != nil, "canView": Self.builtInKey != nil, "user": user ?? "", "hasKey": creds != nil || Self.builtIn != nil,
          "builtIn": Self.builtIn != nil, "waiting": waiting, "problem": problem ?? "",
          "countFrom": app.store.countStart?.from ?? "", "countUser": app.store.countStart?.user ?? "",
-         "countAt": app.store.countStart?.at.timeIntervalSince1970 ?? 0, "importing": importing, "importNote": importNote ?? "", "scrobbling": scrobbling]
+         "countAt": app.store.countStart?.at.timeIntervalSince1970 ?? 0, "countShow": app.store.countStart?.show ?? "", "importing": importing, "importNote": importNote ?? "", "scrobbling": scrobbling]
     }
     private func changed() { app.local?.lastfmChanged() }
 

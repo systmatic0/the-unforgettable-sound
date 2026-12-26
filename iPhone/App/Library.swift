@@ -51,7 +51,7 @@ struct Track: Codable, Identifiable, Hashable {
 struct TracksFile: Codable { var version: Int?; var tracks: [Track] }
 struct Playlist: Codable, Identifiable, Hashable { var id: String; var name: String; var trackIDs: [String]; var createdAt: Date; var updatedAt: Date }
 struct PlayEvent: Codable { var t: String; var at: Date; var src: String }
-struct CountStart: Codable { var from: String; var user: String?; var at: Date; var counts: [String: Int]; var since: [String: Date]? }
+struct CountStart: Codable { var from: String; var user: String?; var at: Date; var counts: [String: Int]; var since: [String: Date]?; var show: String? }
 /// Written by the Mac at each sync.
 struct SyncInfo: Codable {
     var mac: String          // which Mac
@@ -205,7 +205,7 @@ struct Artist: Identifiable, Hashable {
         counts = [:]
         for t in tracks.values {
             let ev = events[t.id] ?? []
-            if let s = start {
+            if let s = start, s.show != "local" {          // "local": only this app's listens (Settings on the Mac)
                 let after = s.since?[t.id] ?? s.at
                 counts[t.id] = (s.counts[t.id] ?? 0) + ev.filter { $0 > after }.count
             } else {
