@@ -5,7 +5,8 @@
 //
 // How it draws (WebGL): the last picture is moved outward a little and faded, and the icon is
 // poured in again, so everything it gives off streams away. Esc or V closes it; right-click
-// for its icon, colour and motion. Each icon has its own look: the alien the Tunnel (that one),
+// for its icon, colour and motion. The window's edges are like liquid glass: what reaches them
+// is squeezed into a soft rim (not cut off), which swells and ripples along as it fills up. Each icon has its own look: the alien the Tunnel (that one),
 // the wizard the Arcane, the hero the Blast. A click changes how the head moves: Headbang,
 // Groove (side to side on the beat), Float (a slow drift, for music without a hard beat).
 'use strict';
@@ -169,9 +170,47 @@
   }
 
   // ---------------------------------------------------------------- drawing
-  let gl = null, pr = {}, fb = [], size = [0, 0], flip = 0;
+  let gl = null, pr = {}, fb = [], size = [0, 0], big = [0, 0], flip = 0, rims = null;
   const VS = `#version 300 es
     in vec2 p; out vec2 v; void main(){ v = p*.5+.5; gl_Position = vec4(p,0.,1.); }`;
+  // The glass rim. The picture is drawn OVER times larger than the window; near the window's edge
+  // that margin is squeezed into view. How full the rim is, all the way around (by angle, RIM
+  // points: x how full, y how fast that changes, z the light arriving), is a wave of its own (FLOW).
+  const OVER = 1.16, RIM = 128;
+  const GLASS = `
+    uniform sampler2D rim;
+    // where in the picture (0…1 is the window) is seen at v; u: 0 inside … 1 at the edge; f: the rim here
+    vec2 glass(vec2 v, float asp, out float u, out vec3 f){
+      float m = min(1.,asp); vec2 hf = .5*vec2(asp,1.), p = (v-.5)*vec2(asp,1.);
+      vec2 g = p/hf; float at = atan(g.y,g.x+(g.x==0.?1e-5:0.))/6.2831853, st = 1./${RIM}.;
+      f = texture(rim,vec2(at,.5)).xyz;
+      float slope = texture(rim,vec2(at+st*2.,.5)).x - texture(rim,vec2(at-st*2.,.5)).x;
+      float fill = clamp(f.x,0.,1.3), R = .16*m;
+      vec2 q = abs(p)-hf+R, c = max(q,0.); float l = length(c);
+      float d = R - l - min(max(q.x,q.y),0.);                    // how far from the (rounded) edge
+      vec2 n = sign(p)*(l>1e-5 ? c/l : q.x>q.y ? vec2(1.,0.) : vec2(0.,1.));
+      u = clamp(1.-d/(m*(.055+.075*fill)),0.,1.);
+      p += m*u*u*(n*(.022+.036*fill) + vec2(-n.y,n.x)*clamp(slope*.22,-.028,.028));
+      return p/vec2(asp,1.)+.5;
+    }`;
+  const FLOW = `#version 300 es
+    precision highp float; in vec2 v; out vec4 o;
+    uniform sampler2D tex, rim; uniform float dt;
+    void main(){
+      float st = 1./${RIM}., a = v.x*6.2831853;
+      vec3 s = texture(rim,vec2(v.x,.5)).xyz;
+      float l = texture(rim,vec2(v.x-st,.5)).x, r = texture(rim,vec2(v.x+st,.5)).x;
+      // the light arriving at this part of the edge
+      vec2 e = vec2(cos(a),sin(a)); e /= max(abs(e.x),abs(e.y));
+      float L = 0.;
+      for (int i=0;i<5;i++){ vec3 c = texture(tex, e*(.41+.018*float(i))+.5).rgb; L += max(max(c.r,c.g),c.b)*.2; }
+      s.z += (1.-exp(-5.*L)-s.z)*(1.-exp(-dt*14.));
+      // it gives way softly, and what's too much runs along to both sides
+      float over = max(s.x-.55,0.);
+      s.y += dt*(3600.*(l+r-2.*s.x) + 70.*(s.z-s.x) - 90.*over*over - 5.5*s.y);
+      s.x = clamp(s.x+dt*s.y,-.3,1.5);
+      o = vec4(s,1.);
+    }`;
   const WARP = `#version 300 es
     precision highp float; in vec2 v; out vec4 o;
     uniform sampler2D tex; uniform float t, dt, asp, bass, mid, treb, beat, hue, ox, oy, zoom;
@@ -193,7 +232,8 @@
   const SHOW = `#version 300 es
     precision highp float; in vec2 v; out vec4 o;
     uniform sampler2D tex; uniform float asp;
-    vec3 pic(vec2 at){ return texture(tex, clamp(at,0.,1.)).rgb; }
+    ${GLASS}
+    vec3 pic(vec2 at){ return texture(tex, clamp((at-.5)/${OVER}+.5,0.,1.)).rgb; }
     vec3 tone(vec3 c){                     // bright parts level off, keeping their colour
       float m = max(max(c.r,c.g),c.b);
       c *= (1.-exp(-2.7*m))/max(m,1e-4);
@@ -201,10 +241,14 @@
       return pow(c,vec3(.82));
     }
     void main(){
-      vec3 c = pic(v);
+      float u; vec3 f; vec2 s = glass(v,asp,u,f), bend = s-v;
+      vec3 c = vec3(pic(v+bend*.88).r, pic(s).g, pic(v+bend*1.12).b);      // glass splits the colours a little
       // a soft glow
       vec2 px = vec2(1./asp,1.)*.006; vec3 g = vec3(0.);
-      for (int i=0;i<8;i++){ float a = float(i)*.785398; g += pic(v+px*vec2(cos(a),sin(a))); }
+      for (int i=0;i<8;i++){ float a = float(i)*.785398; g += pic(s+px*vec2(cos(a),sin(a))); }
+      // the rim catches the light that's in it: along its inner side, and at the very edge
+      float fill = clamp(f.x,0.,1.2), inner = smoothstep(0.,.10,u)*(1.-smoothstep(.10,.42,u));
+      c += g*.125*(inner*.55 + pow(u,4.)*1.5)*(.25+fill) + vec3(.10)*pow(u,9.)*f.z*fill;
       c = tone(c+g*.045);
       o = vec4(c,1.);
     }`;
@@ -214,14 +258,17 @@
   const ICON = `#version 300 es
     precision highp float; in vec2 v; out vec4 o;
     uniform sampler2D field; uniform float t, asp, zoom, rate, melt, size, live, beat, snare, hat; uniform float bands[64]; uniform vec3 ru, rv, rn; uniform vec2 off, gaze; uniform int part; uniform vec3 c0, c1, c2;
+    ${GLASS}
     float h(vec3 p){ p = fract(p*.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
     float n(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
       return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
                  mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
     vec3 col(float f){ f=fract(f)*3.; return f<1.?mix(c0,c1,f):f<2.?mix(c1,c2,f-1.):mix(c2,c0,f-2.); }
     void main(){
+      vec2 v1 = v;                                             // the eyes are drawn on the screen: through the glass
+      if (part==1) { float gu; vec3 gf; v1 = glass(v,asp,gu,gf); }
       // the point of the (tilted, shifted) head seen here
-      vec3 cam = vec3(0.,0.,1.5), ray = vec3((v-.5)*vec2(asp,1.)/zoom,-1.5), ctr = vec3(off,0.);
+      vec3 cam = vec3(0.,0.,1.5), ray = vec3((v1-.5)*vec2(asp,1.)/zoom,-1.5), ctr = vec3(off,0.);
       vec3 at3 = cam + ray*(dot(ctr-cam,rn)/min(dot(ray,rn),-.05)) - ctr;
       vec2 p = vec2(dot(at3,ru),dot(at3,rv));
       float S = .50*min(1.,asp)*size, r = length(p)+1e-4;     // the icon is half of S
@@ -353,7 +400,7 @@
       bg = mix(bg, mix(vec3(1.,.95,.7), col(.15), .35), clamp(blast*1.2,0.,1.));
       // halftone: dots bigger where it's brighter
       float lum = dot(bg,vec3(.3,.5,.2));
-      vec2 g = mat2(.7071,-.7071,.7071,.7071)*((v-.5)*vec2(asp,1.)*85.), gc = fract(g)-.5;
+      vec2 g = mat2(.7071,-.7071,.7071,.7071)*((v-.5)*vec2(asp,1.)*${85 * OVER}), gc = fract(g)-.5;
       float R = sqrt(clamp(lum*1.5,0.,1.))*.62, aa = fwidth(g.x)*.7+.02;
       float dots = 1.-smoothstep(R-aa,R+aa,length(gc));
       vec3 c = bg*(.30+.95*dots);
@@ -388,12 +435,12 @@
     gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('no WebGL');
     const half = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
-    pr = { looks: {}, warp: program(VS, WARP), show: program(VS, SHOW), icon: program(VS, ICON), half: !!half };
+    pr = { looks: {}, warp: program(VS, WARP), show: program(VS, SHOW), flow: program(VS, FLOW), icon: program(VS, ICON), half: !!half };
     const quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     pr.quad = quad;
-    size = [0, 0]; fb = []; I.texF = null;
+    size = [0, 0]; fb = []; rims = null; I.texF = null;
   }
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; });
   function fit() {
@@ -401,21 +448,41 @@
     const w = Math.max(2, Math.round(root.clientWidth * dpr)), h = Math.max(2, Math.round(root.clientHeight * dpr));
     if (w === size[0] && h === size[1]) return;
     size = [w, h];
+    // (a very large window: no more points than the window has, to keep 60 frames a second)
+    big = size.map((x) => Math.round(x * (w * h > 3e6 ? 1 : OVER)));
     canvas.width = w; canvas.height = h;
     for (const f of fb) { gl.deleteTexture(f.tex); gl.deleteFramebuffer(f.f); }
-    fb = [0, 1].map(() => {
-      const tex = gl.createTexture(), f = gl.createFramebuffer();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, pr.half ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, pr.half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
-      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
-      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-      return { tex, f };
-    });
+    fb = [0, 1].map(() => target(...big));
+    rims ||= [0, 1].map(() => target(RIM, 1, gl.REPEAT));
   }
-  function clear() { if (gl) for (const f of fb) { gl.bindFramebuffer(gl.FRAMEBUFFER, f.f); gl.clear(gl.COLOR_BUFFER_BIT); } }
+  // A picture to draw into, black.
+  function target(w, h, wrap = gl.CLAMP_TO_EDGE) {
+    const tex = gl.createTexture(), f = gl.createFramebuffer();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, pr.half ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, pr.half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    return { tex, f };
+  }
+  // The rim's wave, moved on by dt (in small steps, or it would blow up); left on texture unit 2.
+  function flow(pic, dt) {
+    const steps = pr.half ? Math.ceil(dt * 120) : 0;      // (without half floats the rim just stays still)
+    gl.viewport(0, 0, RIM, 1);
+    for (let i = 0; i < steps; i++) {
+      bindRim();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, rims[1].f);
+      full(pr.flow, pic, { tex: 0, rim: 2, dt: dt / steps });
+      rims.reverse();
+    }
+    bindRim();
+  }
+  function bindRim() { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rims[0].tex); gl.activeTexture(gl.TEXTURE0); }
+  function clear() { if (gl) for (const f of [...fb, ...(rims || [])]) { gl.bindFramebuffer(gl.FRAMEBUFFER, f.f); gl.clear(gl.COLOR_BUFFER_BIT); } }
   function full(q, tex, set) {
     gl.useProgram(q.p);
     gl.disable(gl.BLEND);
@@ -424,7 +491,7 @@
     gl.vertexAttribPointer(q.a.p, 2, gl.FLOAT, false, 0, 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    for (const [k, v] of Object.entries(set)) if (q.u[k] !== undefined) (k === 'tex' ? gl.uniform1i(q.u[k], v) : gl.uniform1f(q.u[k], v));
+    for (const [k, v] of Object.entries(set)) if (q.u[k] !== undefined) (k === 'tex' || k === 'rim' ? gl.uniform1i(q.u[k], v) : gl.uniform1f(q.u[k], v));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   // Right-click picks the icon (one colour on a see-through background): the app's, everywhere.
@@ -634,8 +701,8 @@
     gl.vertexAttribPointer(q.a.p, 2, gl.FLOAT, false, 0, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, I.texF);
     gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(q.u.field, 1); gl.uniform1i(q.u.part, part);
-    for (const [k, x] of Object.entries({ t, asp, zoom: m.zoom, rate, melt, size: m.size, live: m.live, beat: m.beat, snare: A.snare * m.live, hat: A.hat * m.live })) gl.uniform1f(q.u[k], x);
+    gl.uniform1i(q.u.field, 1); gl.uniform1i(q.u.rim, 2); gl.uniform1i(q.u.part, part);
+    for (const [k, x] of Object.entries({ t, asp, zoom: part ? m.zoom : m.zoom / OVER, rate, melt, size: m.size, live: m.live, beat: m.beat, snare: A.snare * m.live, hat: A.hat * m.live })) gl.uniform1f(q.u[k], x);
     gl.uniform1fv(q.u['bands[0]'], A.ray);
     for (const k of ['ru', 'rv', 'rn']) gl.uniform3fv(q.u[k], m[k]);
     gl.uniform2fv(q.u.off, m.off); gl.uniform2fv(q.u.gaze, m.gaze);
@@ -655,7 +722,7 @@
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, prev);
     gl.uniform1i(q.u.field, 1); gl.uniform1i(q.u.prev, 0);
     const keep = Math.pow({ arcane: 0.62, blast: 0.20 }[name], m.dt * 60);
-    for (const [k, x] of Object.entries({ t, asp, zoom: m.zoom, fade, keep, melt, size: m.size, live: m.live, beat: m.beat, snare: A.snare * m.live, hat: A.hat * m.live })) gl.uniform1f(q.u[k], x);
+    for (const [k, x] of Object.entries({ t, asp, zoom: m.zoom / OVER, fade, keep, melt, size: m.size, live: m.live, beat: m.beat, snare: A.snare * m.live, hat: A.hat * m.live })) gl.uniform1f(q.u[k], x);
     gl.uniform1fv(q.u['bands[0]'], A.ray);
     for (const k of ['ru', 'rv', 'rn']) gl.uniform3fv(q.u[k], m[k]);
     gl.uniform2fv(q.u.off, m.off); gl.uniform2fv(q.u.gaze, m.gaze);
@@ -716,7 +783,8 @@
 
     const [w, h] = size, asp = w / h, src = fb[flip], dst = fb[1 - flip];
     flip = 1 - flip;
-    gl.viewport(0, 0, w, h);
+    bindRim();
+    gl.viewport(0, 0, ...big);
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f);
     if (!I.texF) iconTexture();
     const ease = (x) => x * x * (3 - 2 * x), lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -736,15 +804,17 @@
     const look = lookName();
     if (look !== 'tunnel') lookPass(look, src.tex, Math.min(1, (now - changed) / 500), idle, asp, melt, m);
     else {
-    full(pr.warp, src.tex, { tex: 0, t: idle * 1.2, dt: dt * calm, asp, zoom, beat: beat * 0.4,
+    full(pr.warp, src.tex, { tex: 0, t: idle * 1.2, dt: dt * calm, asp, zoom: zoom / OVER, beat: beat * 0.4,
       bass: (0.34 + 0.46 * melt) * (1 - live) + (0.16 + 0.55 * A.low + 0.45 * beat) * live, ox: m.off[0], oy: m.off[1],
       mid: (0.35 + 0.35 * melt) * (1 - live) + (0.15 + 0.9 * A.mid) * live, treb: A.treb,
       hue: (0.010 + 0.012 * melt + 0.016 * A.treb * live) * P.spread });
     iconPass(0, idle, asp, 1 - Math.exp(-dt * calm * (20 + 16 * live - 16.5 * melt)), melt, m);
     }
     gl.disable(gl.BLEND);
+    flow(dst.tex, dt * calm);
+    gl.viewport(0, 0, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    full(pr.show, dst.tex, { tex: 0, asp });
+    full(pr.show, dst.tex, { tex: 0, rim: 2, asp });
     if (look === 'tunnel') iconPass(1, idle, asp, 1, melt, m);
     if (now > idleAt) root.classList.add('quiet');
   }

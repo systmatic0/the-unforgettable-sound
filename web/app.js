@@ -1706,6 +1706,19 @@ async function doAction(act, el) {
 
 // ---------------------------------------------------------------- menus
 
+// "View on Last.fm": its page there (artist, then album, or song), in the browser.
+function lfItem(artist, { album, song } = {}) {
+  const part = (s) => encodeURIComponent(s.trim().replace(/\+/g, '%2B')).replace(/%20/g, '+');      // (a + in a name is written twice encoded there)
+  const path = [artist, ...(song ? ['_', song] : album ? [album] : [])];
+  return { label: 'View on Last.fm', act: () => post('openURL', { url: 'https://www.last.fm/music/' + path.map(part).join('/') }), disabled: path.some((p) => !p?.trim()) };
+}
+// Spotify names all of a song's artists ("A, B"); Last.fm files it under the first.
+const spFirst = (ar) => (ar || '').split(/, (?!the creator|wind & fire)/i)[0];
+const lfSong = (ids) => {                // for one song
+  const t = ids.length === 1 && trackOf(ids[0]);
+  return t ? ['-', lfItem(t.sp ? spFirst(t.ar) : t.ar, { song: t.ti })] : [];
+};
+
 function rowMenu(i, x, y) {
   const L = S.list;
   if (!S.sel.has(i)) { S.sel = new Set([i]); S.anchor = i; paintSel(); }
@@ -1717,7 +1730,7 @@ function rowMenu(i, x, y) {
     showMenu(x, y, [{ label: 'Play', act: () => playRow(idx[0]) },
       ...(q ? [{ label: 'Remove from Queue', act: () => removeQueue(idx) }]
         : [{ label: 'Play Next', act: () => enqueue(ids, true) }, { label: 'Add to Queue', act: () => enqueue(ids, false) }]),
-      '-', { label: 'Show in Finder', act: () => post('reveal', { ids: ids.filter(isDev) }) }]);
+      ...lfSong(ids), '-', { label: 'Show in Finder', act: () => post('reveal', { ids: ids.filter(isDev) }) }]);
     return;
   }
   if (ids.some(isSp)) {
@@ -1725,13 +1738,13 @@ function rowMenu(i, x, y) {
       const allLiked = ids.every(isLiked);
       showMenu(x, y, [{ label: 'Play', act: () => playRow(idx[0]) }, { label: 'Play Next', act: () => spQueueNext(ids) }, '-',
         { label: allLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs', act: () => like(ids, !allLiked) },
-        { label: 'Add to Playlist', sub: playlistSub(ids) }]);
+        { label: 'Add to Playlist', sub: playlistSub(ids) }, ...lfSong(ids)]);
       return;
     }       // Spotify songs: play, like, playlists (nothing that needs a file)
     const allLiked = ids.every(isLiked);
     const items = [{ label: 'Play', act: () => playRow(idx[0]) }, { label: 'Play Next', act: () => spQueueNext(ids) }, '-',
       { label: allLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs', act: () => like(ids, !allLiked) },
-      { label: 'Add to Playlist', sub: playlistSub(ids) }];
+      { label: 'Add to Playlist', sub: playlistSub(ids) }, ...lfSong(ids)];
     if (L.kind === 'playlist') items.push('-', { label: ids.length > 1 ? `Remove ${ids.length} from Playlist` : 'Remove from Playlist', act: () => removeFromPlaylist(idx) });
     showMenu(x, y, items);
     return;
@@ -1749,6 +1762,7 @@ function rowMenu(i, x, y) {
     items.push('-',
       { label: 'Go to Album', act: () => go({ view: 'album', id: one.aid }) },
       { label: 'Go to Artist', act: () => go({ view: 'artist', key: artistKeyOf(one) }) },
+      lfItem(one.ar, { song: one.ti }),
       { label: 'Show in Finder', act: () => post('reveal', { ids }), disabled: !one.ok });
   }
   items.push({ label: 'Copy to iCloud Music', act: () => post('copyToICloud', { ids }) });
@@ -1769,18 +1783,29 @@ function albumMenu(id, x, y) {
     '-', { label: 'Add to Playlist', sub: playlistSub(ids) }, ...deviceItems('album', id),
     '-', { label: 'Edit Info…', act: () => editInfo(ids) },
     '-', { label: 'Go to Artist', act: () => go({ view: 'artist', key: sortKey(a.artist) }) },
+    lfItem(a.artist, { album: a.title }),
     { label: 'Show in Finder', act: () => post('reveal', { ids: [ids[0]] }), disabled: !a.ok },
     { label: 'Copy to iCloud Music', act: () => post('copyToICloud', { ids }), disabled: !a.ok },
     '-', { label: 'Remove Album from Library…', act: () => removeFromLibrary(ids) },
   ]);
 }
 
+// An artist: yours (key), or one in the Last.fm lists (its name).
+function artistMenu(key, name, x, y) {
+  const r = S.artists.get(key);
+  if (!r && !name) return;
+  const at = S.route.view === 'artist' && S.route.key === key;      // its own page is open
+  showMenu(x, y, [...(r && !at ? [{ label: 'Go to Artist', act: () => go({ view: 'artist', key }) }] : []), lfItem(name || r.name)]);
+}
+
 // A Spotify playlist, album or artist.
 function spMenu(uri, x, y) {
+  const it = spItem(uri), type = spType(uri), by = spFirst((it?.sub || '').replace(/^[^•]*•\s*/, ''));      // "Album • Artist"
   showMenu(x, y, [
     { label: 'Play', act: () => spPlayItem(uri) },
     { label: 'Shuffle', act: () => spPlayItem(uri, true) },
     '-', { label: 'Show Songs', act: () => spGo(uri) },
+    ...(it && type === 'album' ? ['-', lfItem(by, { album: it.ti })] : it && type === 'artist' ? ['-', lfItem(it.ti)] : []),
   ]);
 }
 
@@ -2051,6 +2076,12 @@ view.addEventListener('contextmenu', (e) => {
   else if ((m = e.target.closest('[data-sp]'))) spMenu(m.dataset.sp, e.clientX, e.clientY);
   else if ((m = e.target.closest('[data-album]'))) albumMenu(m.dataset.album, e.clientX, e.clientY);
   else if ((m = e.target.closest('[data-playlist]'))) playlistMenu(m.dataset.playlist, e.clientX, e.clientY);
+  else if ((m = e.target.closest('[data-artist]'))) artistMenu(m.dataset.artist, '', e.clientX, e.clientY);
+  else if ((m = e.target.closest('[data-go*="lfartist"]'))) { const n = JSON.parse(m.dataset.go).name; artistMenu(sortKey(n), n, e.clientX, e.clientY); }
+  // the top of an album's or artist's own page
+  else if (e.target.closest('.hero') && S.route.view === 'album') albumMenu(S.route.id, e.clientX, e.clientY);
+  else if (e.target.closest('.hero') && S.route.view === 'spl') spMenu(S.route.uri, e.clientX, e.clientY);
+  else if (e.target.closest('.toolbar h1') && S.route.view === 'artist') artistMenu(S.route.key, '', e.clientX, e.clientY);
 });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 view.addEventListener('change', (e) => {

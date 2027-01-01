@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct UnforgettableSoundApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate      // (which way up: CarScreen.swift)
     @State private var library: Library
     @State private var player: Player
     @Environment(\.scenePhase) private var phase
@@ -33,6 +34,7 @@ struct RootView: View {
     @Environment(Player.self) private var player
     @State private var showPlayer = false
     @State private var showVis = false
+    @State private var showCar = false
     @State private var showSettings = false
     @State private var splash = true
     @State private var section = "songs"            // opens on All Songs every time (Playlists: hidden for now)
@@ -85,11 +87,12 @@ struct RootView: View {
         }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in library.share() }
         .sheet(isPresented: $showSettings) { SettingsScreen() }
-        .sheet(isPresented: $showPlayer) { NowPlayingScreen(vis: { showPlayer = false; showVis = true }) }
+        .sheet(isPresented: $showPlayer) { NowPlayingScreen(vis: { showPlayer = false; showVis = true }, car: { showPlayer = false; showCar = true }) }
         .fullScreenCover(isPresented: $showVis) { VisualizerScreen() }
+        .fullScreenCover(isPresented: $showCar) { CarScreen() }
         #if DEBUG
         .task {
-            // Simulator tests: UTS_DEMO="<album>|<song number>|player|vis" opens it and plays.
+            // Simulator tests: UTS_DEMO="<album>|<song number>|player|vis|car|drive|close|setup|pick|menu|near|flip" opens it and plays.
             guard let d = ProcessInfo.processInfo.environment["UTS_DEMO"]?.split(separator: "|").map(String.init),
                   let a = library.albums.first(where: { $0.title == d[0] }) else { return }
             section = "catalog"; catalog = "albums"
@@ -98,6 +101,10 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(1))
             if d.contains("player") { showPlayer = true }
             if d.contains("vis") { showVis = true }
+            if d.contains("car") { showCar = true }
+            if d.contains("drive") { try? await Task.sleep(for: .seconds(3)); CarShortcuts.shared.drive(to: CarShortcuts.shared.home) }
+            if d.contains("near") { try? await Task.sleep(for: .seconds(3)); CarShortcuts.shared.find("gas station") }
+            if d.contains("close") { try? await Task.sleep(for: .seconds(3)); showCar = false }
         }
         #endif
     }
@@ -108,6 +115,9 @@ struct RootView: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showCar = true } label: { Image(systemName: "car.fill") }.accessibilityLabel("Car mode")
                     }
                 }
                 .navigationDestination(for: Album.self) { AlbumScreen(album: $0) }
@@ -242,6 +252,7 @@ struct NowPlayingScreen: View {
     @Environment(Player.self) private var player
     @Environment(\.dismiss) private var dismiss
     var vis: () -> Void
+    var car: () -> Void
 
     var body: some View {
         if let t = player.current {
@@ -294,6 +305,11 @@ struct NowPlayingScreen: View {
                         .background(Theme.active, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    Button(action: car) {
+                        Image(systemName: "car.fill").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.text)
+                            .frame(width: 48, height: 36).background(Theme.active, in: Capsule())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Car mode")
                 }
                 Spacer(minLength: 0)
             }

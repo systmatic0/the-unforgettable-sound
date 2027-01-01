@@ -11,6 +11,7 @@ struct SettingsScreen: View {
         let cloud = library.cloud, lf = library.scrobbler
         NavigationStack {
             Form {
+                Section { NavigationLink("Car Mode") { CarSetup() } } footer: { Text("Places to drive to and people to call, for the car screen's menu.") }
                 Section {
                     if cloud.connected {
                         LabeledContent("Folder", value: cloud.root?.lastPathComponent ?? "")

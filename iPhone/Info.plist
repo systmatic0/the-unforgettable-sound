@@ -19,6 +19,9 @@
 	<array>
 		<string>_uts-remote._tcp</string>
 	</array>
+	<!-- Car mode: how fast you're driving (only if turned on there). -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Shows your speed in car mode. It's used only on this iPhone, while car mode is open.</string>
 	<!-- Opening: black, the white alien in the middle, still. -->
 	<key>UILaunchScreen</key>
 	<dict>

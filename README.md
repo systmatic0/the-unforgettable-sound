@@ -30,7 +30,7 @@ Needs Xcode's command line tools (Swift 5.9+).
 3. On the iPhone, the first time: Settings ▸ General ▸ VPN & Device Management ▸ trust your Apple ID. Also turn on Developer Mode if it asks.
 4. On the Mac: Devices ▸ Add Device ▸ your iPhone, choose albums, Sync.
 
-With a free Apple ID the app stops opening after 7 days: run `install.sh` again (your music stays).
+With a free Apple ID the app stops opening after 7 days: run `install.sh` again (your music stays). Or run `iPhone/renew.sh --on` once: the Mac then installs it again by itself every few days, whenever the iPhone is reachable (`--off` stops it).
 
 - **Local**: your own music files, album- and playlist-first, Winamp skin. Your Spotify playlists, albums and artists show in the same tabs (small Spotify mark); a Spotify playlist opens right here as a song list and plays in Spotify. Search covers your files, your Spotify library and all of Spotify. The heart saves any song, local or Spotify, to the app's own Liked Songs (Spotify's own Liked Songs is never changed).
 - **Spotify**: open.spotify.com with the skin from `spotify-css/` (the same files the Chrome extension uses). It plays the Spotify songs, and it's where Spotify albums and artists open.
@@ -133,4 +133,5 @@ a free Apple ID the app stops opening after 7 days: run it again.
 
 - **Play counts through iCloud.** In the iPhone app, tap the gear, then "Connect iCloud Folder…", and pick *The Unforgettable Sound* in iCloud Drive. After that, the phone's listens go to `Library/plays/iPhone-….jsonl` there, and every Mac's listens are read back from there. Once this is on, the cable sync stops importing the phone's listens, so nothing is counted twice.
 - **Last.fm.** The phone scrobbles its own listens with the Mac's account; the cable sync copies the login over. The Macs skip listens from the iPhone, so each one is scrobbled only once.
+- **Car mode.** The car button (top right, and in Now Playing) turns the screen on its side, also with the rotation lock on: big buttons, the cover (tap: play/pause, swipe: next/previous), a clock, your speed (GPS, off until tapped), and one button for a menu that slides in: drive home, to work or to places you add (Google Maps, else Apple Maps), fuel, parking and food nearby, and up to four people to call. Set them up in Settings ▸ Car Mode; they stay on the phone. (`CarScreen.swift`)
 - **Remote control.** On the same Wi-Fi, use the iPhone/computer button in the phone's player bar and pick the Mac. Play, pause, next/previous, seeking and tapping songs then control the Mac. It uses Bonjour `_uts-remote._tcp` with a key that only reaches the phone through the cable sync.

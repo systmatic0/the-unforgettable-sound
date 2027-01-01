@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import MediaPlayer
 import WebKit
 
@@ -808,11 +809,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return true
     }
 
-    // Media keys / Control Center / headphone buttons.
+    // Media keys / Control Center / headphone buttons. macOS also sends "pause" and "play"
+    // by itself (headphones connecting, AirPlay to this Mac), so those two must never toggle.
     private func setupRemoteCommands() {
+        watchAudioDevices()
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { [weak self] _ in self?.playPause(nil); return .success }
-        c.pauseCommand.addTarget { [weak self] _ in self?.playPause(nil); return .success }
+        c.playCommand.addTarget { [weak self] _ in self?.remotePlay(); return .success }
+        c.pauseCommand.addTarget { [weak self] _ in self?.remotePause(); return .success }
         c.togglePlayPauseCommand.addTarget { [weak self] _ in self?.playPause(nil); return .success }
         c.nextTrackCommand.addTarget { [weak self] _ in self?.nextTrack(nil); return .success }
         c.previousTrackCommand.addTarget { [weak self] _ in self?.previousTrack(nil); return .success }
@@ -820,6 +823,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard let e = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             self?.seek(e.positionTime)
             return .success
+        }
+    }
+
+    private func remotePlay() {
+        let playing = activeSource == "spotify" ? spotify.isPlaying : player.isPlaying
+        let since = Date().timeIntervalSince(audioDevicesChanged)
+        NSLog("Remote play (playing: \(playing), audio devices changed \(Int(min(since, 9999))) s ago)")
+        // Right after a device change it comes from the headphones or macOS, not from a person.
+        guard !playing, since > 5 else { return }
+        playPause(nil)
+    }
+
+    private func remotePause() {
+        NSLog("Remote pause (playing: \(player.isPlaying || spotify.isPlaying))")
+        player.pause()
+        spotify.pauseIfPlaying()
+    }
+
+    private var audioDevicesChanged = Date.distantPast
+    /// Notes when headphones or speakers connect, disconnect or become the output.
+    private func watchAudioDevices() {
+        for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] {
+            var a = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                               mElement: kAudioObjectPropertyElementMain)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, .main) { [weak self] _, _ in
+                self?.audioDevicesChanged = Date()
+            }
         }
     }
 
